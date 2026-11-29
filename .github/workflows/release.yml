@@ -1,0 +1,130 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: skillsx-release
+  queue: max
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    outputs:
+      commit: ${{ steps.tag.outputs.commit }}
+      name: ${{ steps.pack.outputs.name }}
+      archive: ${{ steps.pack.outputs.archive }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Validate the release tag
+        id: tag
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ || "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::Expected a stable tag matching the package version (v$version)."
+            exit 1
+          fi
+          git merge-base --is-ancestor HEAD origin/main
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - run: npm pack --dry-run
+      - name: Pack and test the CLI
+        id: pack
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          name=$(node -p 'require("./package.json").name')
+          archive=$(npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP")
+          prefix=$(mktemp -d)
+          npm install --ignore-scripts --global --prefix "$prefix" "$RUNNER_TEMP/$archive"
+          mkdir "$prefix/project"
+          [[ "$("$prefix/bin/skillsx" --version)" == "$version" ]]
+          "$prefix/bin/skillsx" init --root "$prefix/project"
+          "$prefix/bin/skillsx" verify --root "$prefix/project"
+          printf 'name=%s\narchive=%s\n' "$name" "$archive" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-package
+          path: ${{ runner.temp }}/${{ steps.pack.outputs.archive }}
+          if-no-files-found: error
+
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    env:
+      PACKAGE_NAME: ${{ needs.package.outputs.name }}
+      ARCHIVE: ${{ needs.package.outputs.archive }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-package
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - name: Confirm the remote tag still points to the tested commit
+        env:
+          TESTED_COMMIT: ${{ needs.package.outputs.commit }}
+        run: |
+          tag="refs/tags/$GITHUB_REF_NAME"
+          commit=$(git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$tag" "$tag^{}" |
+            tail -n 1 | cut -f1)
+          if [[ "$commit" != "$TESTED_COMMIT" ]]; then
+            echo "::error::The release tag changed after the package job checked it out."
+            exit 1
+          fi
+      - name: Publish to npm
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          if npm publish "./$ARCHIVE" --access public; then
+            exit 0
+          fi
+          # A previous attempt may have published npm before GitHub Releases failed.
+          expected="sha512-$(openssl dgst -sha512 -binary "$ARCHIVE" | openssl base64 -A)"
+          actual=$(npm view "$PACKAGE_NAME@$version" dist.integrity --prefer-online)
+          if [[ "$actual" != "$expected" ]]; then
+            echo "::error::npm publish failed and the registry does not have this archive."
+            exit 1
+          fi
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          expected="sha256:$(sha256sum "$ARCHIVE" | cut -d ' ' -f 1)"
+          if release=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft,assets); then
+            digest=$(jq -r --arg name "$ARCHIVE" '.assets[] | select(.name == $name) | .digest' <<< "$release")
+            if jq -e '.isDraft' <<< "$release" > /dev/null; then
+              if [[ -z "$digest" ]]; then
+                gh release upload "$GITHUB_REF_NAME" "$ARCHIVE" --repo "$GITHUB_REPOSITORY"
+              elif [[ "$digest" != "$expected" ]]; then
+                echo "::error::The draft already contains a different archive."
+                exit 1
+              fi
+              gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false
+            elif [[ "$digest" != "$expected" ]]; then
+              echo "::error::The existing GitHub release does not match the published npm archive."
+              exit 1
+            fi
+          else
+            gh release create "$GITHUB_REF_NAME" "$ARCHIVE" --repo "$GITHUB_REPOSITORY" \
+              --verify-tag --generate-notes --title "SkillsX $GITHUB_REF_NAME"
+          fi

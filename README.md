@@ -50,14 +50,24 @@ This is file management, not a judgement about skill quality or safety. There is
 no security audit gate, content rewriting, execution, daemon, telemetry or agent
 orchestration. A future security audit command would be separate.
 
-## Run locally
+## Install
 
 Requires Node.js 22+ and Git for Git sources. No runtime npm dependencies.
-Install the packaged CLI from the [GitHub release](https://github.com/gertyhiler/skillsx/releases/latest):
+Run from npm or Bun:
 
 ```sh
-npm install --global https://github.com/gertyhiler/skillsx/releases/download/v0.2.0/skillsx-0.2.0.tgz
+npx @gertyhiler/skillsx --help
+bunx @gertyhiler/skillsx --help
 ```
+
+Install the `skillsx` command on your PATH:
+
+```sh
+npm install --global @gertyhiler/skillsx
+skillsx --help
+```
+
+Versioned tarballs are also available from [GitHub Releases](https://github.com/gertyhiler/skillsx/releases).
 
 To run from a checkout:
 
@@ -204,7 +214,7 @@ updates for `check`. Refinement review warnings alone do not fail verification.
 ## Library
 
 ```js
-import { SkillsManager } from 'skillsx';
+import { SkillsManager } from '@gertyhiler/skillsx';
 
 const skills = new SkillsManager('/absolute/consumer/root');
 const report = skills.verify();
@@ -232,6 +242,7 @@ npm pack --dry-run
 
 Tests use disposable directories and local Git repositories. They do not touch
 real agent installations, require network access, or execute installed skills.
+
 Optional native Codex discovery smoke, against a credential-free temporary copy
 of an existing SkillsX consumer:
 
@@ -245,4 +256,20 @@ an installed Codex CLI; Claude/Junie native discovery is not tested by this comm
 The schema describes document shape; runtime validation also checks references,
 path collisions, source/revision compatibility and refinement cycles.
 
-MIT licensed. Public package name availability is not reserved by this repository.
+### Releasing
+
+Update the version in `package.json` and `package-lock.json`, merge the version
+commit into `main`, then push a matching stable tag, such as `v0.2.2`.
+The release workflow tests the tarball and publishes that archive to npm and
+GitHub Releases. Keep release tags fixed after pushing. If the GitHub step
+fails after npm accepted the archive, rerun the failed job. It verifies npm's
+archive integrity and can resume an interrupted GitHub draft.
+
+For the first publication, an authorized npm maintainer builds and verifies
+the tarball, then publishes it from a two-factor-enabled npm account with
+`npm publish ./gertyhiler-skillsx-<version>.tgz --access public`. Configure a
+GitHub Actions trusted publisher in the `@gertyhiler/skillsx` package settings
+with owner `gertyhiler`, repository `skillsx`, workflow `release.yml`, and
+permission to run `npm publish`.
+
+MIT licensed.
