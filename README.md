@@ -11,7 +11,7 @@
 A dependency-free Node CLI and library for installing, organizing and tracking
 agent skills across projects and agent destinations.
 
-[See it work](#see-it-work) · [Get started](#run-locally) · [Registry contract](docs/contract.md) · [CLI reference](#cli)
+[See it work](#see-it-work) · [Get started](#install) · [Registry contract](docs/contract.md) · [CLI reference](#cli)
 
 One `.agents/skills.registry.json` describes every installed skill, its optional
 category, source revision, file hashes and agent destinations. No machine-local
@@ -233,15 +233,10 @@ writes per selected root using a short-lived transaction directory.
 - [Registry and lifecycle contract](docs/contract.md)
 - [JSON Schema](schema/skills.registry.schema.json)
 - [Design and limits](docs/design.md)
-
-```sh
-npm ci --ignore-scripts
-npm run check
-npm pack --dry-run
-```
-
-Tests use disposable directories and local Git repositories. They do not touch
-real agent installations, require network access, or execute installed skills.
+- [Contributing](CONTRIBUTING.md)
+- [Changelog](CHANGELOG.md)
+- [Security policy](SECURITY.md)
+- [Release runbook](docs/runbooks/release.md)
 
 Optional native Codex discovery smoke, against a credential-free temporary copy
 of an existing SkillsX consumer:
@@ -255,21 +250,5 @@ an installed Codex CLI; Claude/Junie native discovery is not tested by this comm
 
 The schema describes document shape; runtime validation also checks references,
 path collisions, source/revision compatibility and refinement cycles.
-
-### Releasing
-
-Update the version in `package.json` and `package-lock.json`, merge the version
-commit into `main`, then push a matching stable tag, such as `v0.2.2`.
-The release workflow tests the tarball and publishes that archive to npm and
-GitHub Releases. Keep release tags fixed after pushing. If the GitHub step
-fails after npm accepted the archive, rerun the failed job. It verifies npm's
-archive integrity and can resume an interrupted GitHub draft.
-
-For the first publication, an authorized npm maintainer builds and verifies
-the tarball, then publishes it from a two-factor-enabled npm account with
-`npm publish ./gertyhiler-skillsx-<version>.tgz --access public`. Configure a
-GitHub Actions trusted publisher in the `@gertyhiler/skillsx` package settings
-with owner `gertyhiler`, repository `skillsx`, workflow `release.yml`, and
-permission to run `npm publish`.
 
 MIT licensed.

@@ -1,6 +1,6 @@
 {
   "name": "@gertyhiler/skillsx",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Registry-first skill management with categories, reproducible installs and agent projections",
   "type": "module",
   "license": "MIT",
@@ -19,7 +19,10 @@
     "src",
     "schema",
     "docs",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
     "README.md",
+    "SECURITY.md",
     "LICENSE",
     "scripts"
   ],

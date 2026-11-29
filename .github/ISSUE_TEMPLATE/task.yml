@@ -1,0 +1,31 @@
+name: Task
+description: Propose a change or track agreed implementation or investigation work
+labels:
+  - "kind:task"
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: What problem or opportunity should SkillsX address?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected outcome
+      description: Describe the result users should see.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: List observable checks the maintainer can use to verify the result.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope and links
+      description: Include any relevant limits, examples, or related issues.
